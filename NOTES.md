@@ -57,3 +57,5 @@ I learned a lot! Like memory orders and whatnot.
 Spectrogram canvas will have two ring buffers. One is a reference to the `fft -> gui` ring buffer, and one is an owned buffer storing all the float data for the texture, so that changing the color scheme can still be done.
 
 I don't need a shader because I can just do set repeated via SFML anyways. But with this, I can't have smoothing, because then the bottom pixel gets smoothed with the top pixel, so it looks bad.
+# Learning FFTW3
+I needed to learn fftw3. Good resource [here](https://www.fftw.org/fftw3.pdf).

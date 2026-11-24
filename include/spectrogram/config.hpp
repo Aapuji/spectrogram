@@ -2,6 +2,8 @@
 
 #include <SFML/Window.hpp>
 
+#include "common.hpp"
+
 struct Config {
     sf::Vector2u initial_winsize = {1280, 720};
     sf::Vector2u min_winsize = {640, 480};
@@ -12,5 +14,7 @@ struct Config {
     sf::Vector2f sidebar_toggle_size = {30.f, 30.f};
     float statusbar_height = 40.f;
     
-    sf::Vector2u spectogram_resolution = {512, 512};
+    int spectrogram_size = FFT_MEDIUM;
+    int hop_size = 50; // percent
+    sf::Vector2u spectrogram_resolution = {512, 512};
 };

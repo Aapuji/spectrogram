@@ -43,8 +43,10 @@ private:
     /// 
     /// Needed because there isn't a way to cross-platform render/change layout while the window is resizing. Only afterwards.
     void on_native_resize();
+
+    void on_native_tick();
 public:
-    Visualizer(const Config& config, RingBuffer<SpectrumFrame>& buf);
+    Visualizer(const Config& config, RingBuffer<float>& buf);
     ~Visualizer();
 
     Visualizer(const Visualizer&) = delete;

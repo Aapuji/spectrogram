@@ -1,27 +1,68 @@
 #include <spectrogram/platform.hpp>
+
 #import <Cocoa/Cocoa.h>
 
-static id g_observer = nil;
+#include <functional>
+#include <memory>
 
-void maximizeMacWindow(sf::WindowHandle handle) {
-    NSWindow* window = (__bridge NSWindow*) handle;
-    if (![window isZoomed]) [window zoom:nil];
-}
+namespace {
+    struct Callbacks {
+        std::function<void()> on_resize;
+        std::function<void()> on_tick;
+    };
 
-void install_live_resize_hook(sf::WindowHandle handle, std::function<void()> on_resize) {
-    NSWindow* window = (__bridge NSWindow*) handle;
-    auto cb = sd::make_shared<std::function<void()>>(std::move(on_resize));
+    NSMutableArray* g_observers = nil;
+    NSTimer* g_timer = nil;
 
-    g_observer = [[NSNotificationCenter defaultCenter]
-        addOberverForName:NSWindowDidResizeNotification
-                   object:window
-                    queue:nil
-               usingBlock:^(NSNotification*) { (*cb)(); }];
-}
-
-void remove_live_resize_hook(sf::WindowHandle) {
-    if (g_observer) {
-        [[NSNotificationCenter defaultCenter] removeObserver:g_observer];
-        g_observer = nil;
+    void stop_timer() {
+        [g_timer invalidate];
+        g_timer = nil;
     }
+}
+
+void platform::maximize_window(sf::WindowHandle handle) {
+    NSWindow* window = (__bridge NSWindow*) handle;
+    if (![window isZoome]) [window zoom:nil];
+}
+
+void platform::install_live_resize_hook(sf::WindowHandle handle, std::function<void()> on_resize, std::function<void()> on_tick) {
+    if (g_observers)
+        return; // already installed
+
+    NSWindow* window = (__bridge NSWindow*) handle;
+    auto cb = std::make_shared<Callbacks>(Callbacks{std::move(on_resize), std::move(on_tick)});
+
+    NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
+    g_observers = [NSMutableArray array];
+
+    [g_observers addObject:
+        [center addObserverForName:NSWindowDidResizeNotification
+                            object:window
+                             queue:nil
+                        usingBlock:^(NSNotification*) { cb->on_resize(); }]];
+
+    [g_observers addObject:
+        [center addObserverForName:NSWindowWillStartLiveResizeNotification
+                            object:window
+                             queue:nil
+                        usingBlock:^(NSNotification*) {
+            stop_timer();
+            g_timer = [NSTimer timerWithTimeInterval:1.0 / 60.0
+                                             repeats:YES
+                                               block:^(NSTimer*) { cb->on_tick(); }];
+            [[NSRunLoop currentRunLoop] addTimer:g_timer forMode:NSRunLoopCommonModes];
+        }]];
+
+    [g_observers addObject:
+        [center addObserverForName:NSWindowDidEndLiveResizeNotification
+                            object:window
+                             queue:nil
+                        usingBlock:^(NSNotification*) { stop_timer(); }]];
+}
+
+void platform::remove_live_resize_hook(sf::WindowHandle) {
+    stop_timer();
+    for (id observer in g_observers)
+        [[NSNotificationCenter defaultCenter] removeObserver:observer];
+    g_observers = nil;
 }

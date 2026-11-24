@@ -1,14 +1,18 @@
 #include <spectrogram/canvas.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <ranges> 
+#include <span>
 
 #include <TGUI/TGUI.hpp>
 
-SpectrogramCanvas::SpectrogramCanvas(sf::Vector2u data_size, RingBuffer<SpectrumFrame>& fft_buf)
+SpectrogramCanvas::SpectrogramCanvas(sf::Vector2u data_size, RingBuffer<float>& fft_buf)
     : m_size{data_size},
+      m_frame{std::vector<float>(m_size.y)},
+      m_colors{std::vector<uint8_t>(m_size.y * 4)},
       m_fft_buf{fft_buf},
-      m_texture_buf{m_size.x},
       m_head{0},
       m_texture{data_size},
       m_sprite{m_texture},
@@ -19,6 +23,7 @@ SpectrogramCanvas::SpectrogramCanvas(sf::Vector2u data_size, RingBuffer<Spectrum
 {
     // m_texture.setSmooth(true);
     m_texture.setRepeated(true);
+    m_texture.update(sf::Image(data_size, sf::Color::Black));
 }
 
 void SpectrogramCanvas::update_layout(sf::Vector2f pos, sf::Vector2f size) {
@@ -39,51 +44,42 @@ void SpectrogramCanvas::draw() {
 }
 
 void SpectrogramCanvas::update_plot() {
-    SpectrumFrame frame;
-    
-    auto colors = m_fft_buf.pop(frame)
-        ? color_frame(frame)
-        : color_frame();
+    bool advanced = false;
 
-    m_texture.update(
-        colors.data(),
-        {1, static_cast<unsigned int>(frame.bins.size())},
-        {m_head, 0}
-    );
-    
-    m_head = (m_head + 1) % m_size.x;
-    m_sprite.setTextureRect(sf::IntRect{
-        {static_cast<int>(m_head), 0},
-        {static_cast<int>(m_size.x), static_cast<int>(m_size.y)}
-    });
-}
-
-std::vector<uint8_t> SpectrogramCanvas::color_frame(const SpectrumFrame& frame) const {
-    std::vector<uint8_t> colors;
-    colors.reserve(frame.bins.size() * 4);
-
-    for (const auto& bin : frame.bins | std::views::reverse) {
-        colors.push_back(static_cast<uint8_t>(bin * 255));
-        colors.push_back(0);
-        colors.push_back(0);
-        colors.push_back(255);
+    for (int n = 0; n < 64 && m_fft_buf.pop_peek(std::span<float>{m_frame}, std::span<float>{}); n++) {
+        color_frame();
+        m_texture.update(
+            m_colors.data(),
+            {1, static_cast<unsigned int>(m_frame.size())},
+            {m_head, 0}
+        );
+        m_head = (m_head + 1) % m_size.x;
+        advanced = true;
     }
 
-    return colors;
+    if (advanced) {
+        m_sprite.setTextureRect(sf::IntRect{
+            {static_cast<int>(m_head), 0},
+            {static_cast<int>(m_size.x), static_cast<int>(m_size.y)}
+        });
+    }
 }
 
-std::vector<uint8_t> SpectrogramCanvas::color_frame() const {
-    std::vector<uint8_t> colors;
-    colors.reserve(512 * 4);
+void SpectrogramCanvas::color_frame() {
+    // TODO: Pass the real FF size.
+    constexpr float ref = 512.f;
+    constexpr float floor_db = 80.f;
 
-    for (int i = 0; i < 512; i++) {
-        colors.push_back(0);
-        colors.push_back(0);
-        colors.push_back(0);
-        colors.push_back(255);
+    for (std::size_t i = 0; i < m_frame.size(); i++) {
+        const float mag = m_frame[m_frame.size() - 1 - i];
+        const float db = 20.f * std::log10(mag / ref + 1e-9f);
+        const float v = std::clamp((db + floor_db) / floor_db, 0.f, 1.f);
+
+        m_colors[4*i]     = static_cast<uint8_t>(v * 255);
+        m_colors[4*i + 1] = 0;
+        m_colors[4*i + 2] = 0;
+        m_colors[4*i + 3] = 255;
     }
-
-    return colors;
 }
 
 tgui::CanvasSFML::Ptr SpectrogramCanvas::widget() const {

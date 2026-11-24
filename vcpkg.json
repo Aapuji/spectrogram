@@ -9,6 +9,9 @@
     {
       "name": "tgui",
       "features": [ "sfml" ]
+    },
+    {
+      "name": "fftw3"
     }
   ]
 }

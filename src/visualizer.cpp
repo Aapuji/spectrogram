@@ -1,10 +1,9 @@
 #include <spectrogram/visualizer.hpp>
 #include <spectrogram/platform.hpp>
-#include <iostream>
 
-Visualizer::Visualizer(const Config& config, RingBuffer<SpectrumFrame>& buf)
+Visualizer::Visualizer(const Config& config, RingBuffer<float>& buf)
     : m_window{sf::VideoMode(config.initial_winsize), "Spectogram"},
-      m_canvas{config.spectogram_resolution, buf},
+      m_canvas{config.spectrogram_resolution, buf},
       m_gui{m_window},
       m_is_sidebar_open{!config.collapse_sidebar},
       m_sidebar_width{config.sidebar_width},
@@ -40,7 +39,11 @@ void Visualizer::init(const Config& config) {
     m_sidebar_toggle->onPress(&Visualizer::toggle_sidebar, this);
     m_gui.add(m_sidebar_toggle);
 
-    platform::install_live_resize_hook(m_window.getNativeHandle(), [this] { on_native_resize(); });
+    platform::install_live_resize_hook(
+        m_window.getNativeHandle(), 
+        [this] { on_native_resize(); },
+        [this] { on_native_tick(); }
+    );
     m_ready = true;
 
     update_layout();
@@ -55,7 +58,6 @@ void Visualizer::loop() {
             handle_event(*event);
         }
         
-        std::cout << m_canvas.num_available() << std::endl;
         draw_frame();
     }
 }
@@ -161,6 +163,17 @@ void Visualizer::on_native_resize() {
     if (m_window.isOpen())
         draw_frame();
 
+    m_in_native_resize = false;
+}
+
+void Visualizer::on_native_tick() {
+    if (!m_ready || m_in_native_resize || !m_window.isOpen())
+        return;
+    
+    // Keep updating window
+    // No pollEvent, as they would just be popped
+    m_in_native_resize = true;
+    draw_frame();
     m_in_native_resize = false;
 }
 

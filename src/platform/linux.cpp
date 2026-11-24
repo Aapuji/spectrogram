@@ -21,8 +21,16 @@ void platform::maximize_window(sf::WindowHandle handle) {
     xev.xclient.data.l[2] = wmMaxVert;
     xev.xclient.data.l[3] = 1;
 
-    XSendEvent(display, DefaultRootWindow(display), False,
-               SubstructureNotifyMask | SubstructureRedirectMask, &xev);
+    XSendEvent(
+        display, 
+        DefaultRootWindow(display), 
+        False, 
+        SubstructureNotifyMask | SubstructureRedirectMask, 
+        &xev
+    );
     XFlush(display);
     XCloseDisplay(display);
 }
+
+void platform::install_live_resize_hook(sf::WindowHandle, std::function<void()>, std::function<void()>) {}
+void platform::remove_live_resize_hook(sf::WindowHandle) {}

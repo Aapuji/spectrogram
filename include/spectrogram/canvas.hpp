@@ -12,17 +12,19 @@
 class SpectrogramCanvas {
 private:
     sf::Vector2u m_size; // size of the texture, not sprite
-    RingBuffer<SpectrumFrame>& m_fft_buf;
-    std::vector<SpectrumFrame> m_texture_buf;
+    RingBuffer<float>& m_fft_buf;
+    std::vector<float> m_frame;
+    std::vector<uint8_t> m_colors;
+
     unsigned int m_head;
     sf::Texture m_texture;
     sf::Sprite m_sprite;
     tgui::CanvasSFML::Ptr m_canvas;
 
-    std::vector<uint8_t> color_frame(const SpectrumFrame& frame) const;
-    std::vector<uint8_t> color_frame() const;
+    void color_frame();
+    // TODO: Something to sync with updates to FFT size
 public:
-    SpectrogramCanvas(sf::Vector2u data_size, RingBuffer<SpectrumFrame>& fft_buf);
+    SpectrogramCanvas(sf::Vector2u data_size, RingBuffer<float>& fft_buf);
     void update_layout(sf::Vector2f pos, sf::Vector2f size);
 
     /// @brief Only draws canvas to window. Does not update spectogram.
