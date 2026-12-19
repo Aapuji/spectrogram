@@ -29,6 +29,7 @@ private:
     float* const m_in;
     fftwf_complex* const m_out; // size = N/2 + 1
     std::vector<float> m_mags;
+    std::vector<float> m_windowing;
 
     RingBuffer<float>& m_fft_buf;
 

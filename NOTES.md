@@ -59,3 +59,5 @@ Spectrogram canvas will have two ring buffers. One is a reference to the `fft ->
 I don't need a shader because I can just do set repeated via SFML anyways. But with this, I can't have smoothing, because then the bottom pixel gets smoothed with the top pixel, so it looks bad.
 # Learning FFTW3
 I needed to learn fftw3. Good resource [here](https://www.fftw.org/fftw3.pdf).
+## Hann Windowing
+Once I got the mock data working, it was rendering nicely! However, there were many vertical lines and artifacts appearing. The fix to this was to apply a Hann window to values before passing them through the FFT, which reduces spectral leakage between bins.

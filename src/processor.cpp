@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <complex>
 #include <iterator>
+#include <numbers>
 #include <span>
 #include <thread>
 #include <vector>
@@ -24,7 +25,12 @@ FFTProcessor::FFTProcessor(const Config& config, RingBuffer<float>& audio_buf, R
       m_out{(fftwf_complex *) fftwf_alloc_complex(FFT_LARGE / 2 + 1)},
       m_mags(FFT_LARGE / 2),
       m_fft_buf{fft_buf}
-{}
+{
+    m_windowing.resize(m_n);
+    for (int i = 0; i < m_n; i++)
+        m_windowing[i] = 0.5f * (1.f - std::cos(2.f * std::numbers::pi_v<float> * i / m_n));
+
+}
 
 FFTProcessor::~FFTProcessor() {
     for (auto& plan : m_plans)
@@ -43,6 +49,9 @@ bool FFTProcessor::process_sample() {
     std::span<float> peek(m_in + m_hop, m_n - m_hop);
     if (!m_audio_buf.pop_peek(pop, peek))
         return false; // not enough audio yet
+
+    for (int i = 0; i < m_n; i++)
+        m_in[i] *= m_windowing[i]; 
 
     fftwf_execute_dft_r2c(*m_current_plan, m_in, m_out);
     
